@@ -10,22 +10,42 @@ struct IONCAMRCropView: View {
     var imageRect: CGRect
 
     /// The In Progress offset value of the cropped image.
-    @State private var activeOffset: CGSize = .zero
+    @State private var activeOffset: CGSize
     /// The final offset value of the cropped image.
     @Binding var finalOffset: CGSize
 
     /// The In Progress width magnification value of the cropped image.
-    @State private var activeWidthMagnification: CGFloat = 1.0
+    @State private var activeWidthMagnification: CGFloat
     /// The final width magnification value of the cropped image.
     @Binding var finalWidthMagnification: CGFloat
 
     /// The In Progress height magnification value of the cropped image.
-    @State private var activeHeightMagnification: CGFloat = 1.0
+    @State private var activeHeightMagnification: CGFloat
     /// The final height magnification value of the cropped image.
     @Binding var finalHeightMagnification: CGFloat
 
     /// If a drag operation is in course, it indicates which corner, side or area is being dragged.
     @State private var currentDragState: DragState = .notDragging
+
+    /// Creates the crop view, starting from the crop values passed (so an existing crop can be kept, p.e., when the device rotates).
+    init(
+        imageWidth: CGFloat,
+        imageHeight: CGFloat,
+        imageRect: CGRect,
+        finalOffset: Binding<CGSize>,
+        finalWidthMagnification: Binding<CGFloat>,
+        finalHeightMagnification: Binding<CGFloat>
+    ) {
+        self.imageWidth = imageWidth
+        self.imageHeight = imageHeight
+        self.imageRect = imageRect
+        self._finalOffset = finalOffset
+        self._finalWidthMagnification = finalWidthMagnification
+        self._finalHeightMagnification = finalHeightMagnification
+        self._activeOffset = State(initialValue: finalOffset.wrappedValue)
+        self._activeWidthMagnification = State(initialValue: finalWidthMagnification.wrappedValue)
+        self._activeHeightMagnification = State(initialValue: finalHeightMagnification.wrappedValue)
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
