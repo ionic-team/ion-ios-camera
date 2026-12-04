@@ -43,8 +43,7 @@ struct IONCAMRImageEditorView: View {
                         .scaledToFit()
                         .overlay(GeometryReader { geo -> AnyView in
                             DispatchQueue.main.async {
-                                imageWidth = geo.size.width
-                                imageHeight = geo.size.height
+                                updateImageDimensions(to: geo.size)
                                 imageRect = geo.frame(in: .global)
                             }
 
@@ -89,12 +88,30 @@ struct IONCAMRImageEditorView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
             guard isPortrait != UIApplication.firstKeyWindowForConnectedScenes?.windowScene?.interfaceOrientation.isPortrait else { return }
+            // The crop is kept: it is rescaled to the new image dimensions once they are known (see `updateImageDimensions`).
             isPortrait.toggle()
-            croppingOffset = .init(width: 0.0, height: 0.0)
-            croppingWidthMagnification = 1.0
-            croppingHeightMagnification = 1.0
-            viewID += 1
         }
+    }
+
+    /// Updates the image's dimensions, rescaling the current crop so it keeps covering the same area of the image.
+    ///
+    /// The magnifications are relative to the image, so only the offset needs to be rescaled.
+    /// - Parameter newSize: The new dimensions of the image on screen.
+    private func updateImageDimensions(to newSize: CGSize) {
+        let oldWidth = imageWidth
+        let oldHeight = imageHeight
+        guard newSize.width != oldWidth || newSize.height != oldHeight else { return }
+
+        imageWidth = newSize.width
+        imageHeight = newSize.height
+
+        // Nothing to rescale when the previous dimensions are unknown, or when there's no crop in place.
+        guard oldWidth > 0, oldHeight > 0, newSize.width > 0, newSize.height > 0, croppingOffset != .zero else { return }
+        croppingOffset = .init(
+            width: croppingOffset.width * newSize.width / oldWidth,
+            height: croppingOffset.height * newSize.height / oldHeight
+        )
+        viewID += 1
     }
 
     var bar: some View {
