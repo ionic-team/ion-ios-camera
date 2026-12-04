@@ -1,3 +1,12 @@
+## [2.0.1](https://github.com/ionic-team/ion-ios-camera/compare/2.0.0...2.0.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* keep crop when the device rotates in the image editor ([#27](https://github.com/ionic-team/ion-ios-camera/issues/27)) ([9c46fce](https://github.com/ionic-team/ion-ios-camera/commit/9c46fcecef7f7e05a4b3ad97a805624526054739))
+* resolve flaky editor-cancel tests racing against async gallery/picker success ([#25](https://github.com/ionic-team/ion-ios-camera/issues/25)) ([3a37244](https://github.com/ionic-team/ion-ios-camera/commit/3a372448e6e0d03d22ecf808419e2c8c71925468))
+* resolve legacy_swiftui_aspect_ratio SwiftLint violation ([#24](https://github.com/ionic-team/ion-ios-camera/issues/24)) ([3968f7e](https://github.com/ionic-team/ion-ios-camera/commit/3968f7ebb71f38efa0e9c68ff3fdc331d714deb0))
+
 # [2.0.0](https://github.com/ionic-team/ion-ios-camera/compare/1.0.5...2.0.0) (2026-08-28)
 
 
