@@ -73,15 +73,12 @@ extension UIImage {
         let sourceImage = self
         let widthRatio = targetSize.width / sourceImage.size.width
         let heightRatio = targetSize.height / sourceImage.size.height
+        // The smaller ratio is the one that makes the image fit within the target size, keeping its aspect ratio
+        let ratio = min(widthRatio, heightRatio)
 
-        guard widthRatio != 1.0, heightRatio != 1.0 else { return self }
+        guard ratio != 1.0 else { return self }
 
-        // Figure out what our orientation is, and use that to form the rectangle
-        let newSize = if widthRatio > heightRatio {
-            CGSize(width: sourceImage.size.width * heightRatio, height: sourceImage.size.height * heightRatio)
-        } else {
-            CGSize(width: sourceImage.size.width * widthRatio, height: sourceImage.size.height * widthRatio)
-        }
+        let newSize = CGSize(width: sourceImage.size.width * ratio, height: sourceImage.size.height * ratio)
 
         // This is the rect that we've calculated out and this is what is actually used below
         let rect = CGRect(x: 0, y: 0, width: newSize.width, height: newSize.height)

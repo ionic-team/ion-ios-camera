@@ -60,7 +60,7 @@ final class IONCAMRFlowBehaviour: NSObject, IONCAMRFlowDelegate {
         let pickerBehaviour = IONCAMRPickerBehaviour()
         let editorBehaviour = IONCAMREditorBehaviour()
         let mediaResultGenerator = IONCAMRMediaResultGenerator()
-        let galleryBehaviour = IONCAMRGalleryBehaviour(metadataGetter: mediaResultGenerator)
+        let galleryBehaviour = IONCAMRGalleryBehaviour(metadataGetter: mediaResultGenerator, urlGenerator: mediaResultGenerator)
         let permissionsBehaviour = IONCAMRPermissionsBehaviour(coordinator: coordinator)
 
         self.init(
@@ -250,9 +250,30 @@ extension IONCAMRFlowBehaviour {
 
     /// Return type allows us to return a single `IONCAMRMediaResult` (for `ChoosePictureGallery`) or an array of it (for `ChooseFromGallery`).
     private func treat(_ image: UIImage, with options: IONCAMRGalleryOptions) throws -> any Encodable {
-        let result = try convertToMediaResult(image, separateReturnTypeBasedOn: options.thumbnailAsData, and: options.returnMetadata)
+        let result = if options.thumbnailAsData, options.appliesPictureOptions {
+            try convertToMediaResult(image, applyingPictureOptionsOf: options)
+        } else {
+            try convertToMediaResult(image, separateReturnTypeBasedOn: options.thumbnailAsData, and: options.returnMetadata)
+        }
 
         return options.thumbnailAsData ? [result] : result
+    }
+
+    /// Applies the Choose from Gallery picture options (`size` and `quality`) to the image and stores the result in a temporary file.
+    private func convertToMediaResult(_ image: UIImage, applyingPictureOptionsOf options: IONCAMRGalleryOptions) throws -> IONCAMRMediaResult {
+        let pictureProcessor = IONCAMRGalleryPictureProcessor(options: options, urlGenerator: urlGenerator)
+        guard let picture = pictureProcessor.process(image) else { throw IONCAMRMultimediaError.treatmentIssue }
+        temporaryURLArray += [picture.url]
+
+        guard let imageThumbnail = thumbnailGenerator.getBase64String(from: picture.image, with: nil, and: nil)
+        else { throw IONCAMRMultimediaError.mediaResultCreation }
+
+        var metadata: IONCAMRMetadata?
+        if options.returnMetadata {
+            metadata = try? metadataGetter.getImageMetadata(from: picture.image, and: picture.url)
+        }
+
+        return IONCAMRMediaResult(pictureWith: picture.url.absoluteString, imageThumbnail, and: metadata)
     }
 
     private func treat(_ url: URL, with options: IONCAMRRecordVideoOptions, _ completion: @escaping (IONCAMRMediaResult?) -> Void) {
@@ -460,7 +481,7 @@ extension IONCAMRFlowBehaviour {
         case .success(let items):
             guard let options = options as? IONCAMRGalleryOptions else { return didFailed() }
 
-            if options.allowEdit, options.mediaType == .picture, !options.allowMultipleSelection {
+            if options.opensEditor {
                 guard let mediaResult = items.first, let image = imageFetcher.retrieveImage(from: mediaResult.uri)?.fixOrientation()
                 else { return didFailed(with: .fetchImageFromURLFailed) }
 

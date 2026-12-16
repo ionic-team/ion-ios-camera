@@ -18,6 +18,8 @@ class IONCAMRPhotoLibraryService: NSObject, ObservableObject {
     private let mediaTypeArray: [PHAssetMediaType]
     private let thumbnailAsData: Bool
     private let returnMetadata: Bool
+    /// Applies the user defined picture options to the picked pictures. `nil` returns the original pictures.
+    private let pictureProcessor: IONCAMRGalleryPictureProcessor?
 
     /// The manager that will fetch and cache photos for us
     var imageCachingManager = PHCachingImageManager()
@@ -31,13 +33,15 @@ class IONCAMRPhotoLibraryService: NSObject, ObservableObject {
         metadataGetter: IONCAMRMetadataGetterDelegate,
         mediaTypeArray: [PHAssetMediaType],
         thumbnailAsData: Bool,
-        returnMetadata: Bool
+        returnMetadata: Bool,
+        pictureProcessor: IONCAMRGalleryPictureProcessor? = nil
     ) {
         self.delegate = delegate
         self.metadataGetter = metadataGetter
         self.mediaTypeArray = mediaTypeArray
         self.thumbnailAsData = thumbnailAsData
         self.returnMetadata = returnMetadata
+        self.pictureProcessor = pictureProcessor
         super.init()
         PHPhotoLibrary.shared().register(self)
     }
@@ -153,10 +157,22 @@ extension IONCAMRPhotoLibraryService {
     }
 
     private func fetchImage(from asset: PHAsset) async throws -> IONCAMRMediaResult {
-        guard let image = try await fetchImage(byLocalIdentifier: asset.localIdentifier),
-              let imageData = image.pictureThumbnailData(),
-              let imageURL = try await fetchImageURL(for: asset)
-        else { throw IONCAMRError.imageNotFound }
+        guard let fetchedImage = try await fetchImage(byLocalIdentifier: asset.localIdentifier) else { throw IONCAMRError.imageNotFound }
+
+        let image: UIImage
+        let imageURL: URL
+        if let pictureProcessor {
+            // The picture options apply to the returned file, so it can't be the original one
+            guard let picture = pictureProcessor.process(fetchedImage) else { throw IONCAMRError.imageNotFound }
+            image = picture.image
+            imageURL = picture.url
+        } else {
+            guard let originalURL = try await fetchImageURL(for: asset) else { throw IONCAMRError.imageNotFound }
+            image = fetchedImage
+            imageURL = originalURL
+        }
+
+        guard let imageData = image.pictureThumbnailData() else { throw IONCAMRError.imageNotFound }
 
         var metadata: IONCAMRMetadata?
         if returnMetadata {
