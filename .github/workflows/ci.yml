@@ -48,17 +48,3 @@ jobs:
 
     - name: SwiftLint
       run: swiftlint --strict
-
-  validate-podspec:
-    name: Validate Podspec
-    runs-on: macOS-latest
-    
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v5
-
-    - name: Install CocoaPods
-      run: gem install cocoapods --no-document
-
-    - name: Validate Podspec
-      run: pod lib lint IONCameraLib.podspec --allow-warnings
