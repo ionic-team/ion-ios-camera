@@ -16,13 +16,19 @@ final class IONCAMRFlowTests: XCTestCase {
     private var mockThumbnailGenerator: IONCAMRThumbnailGeneratorMock!
     private var mockImageFetcher: IONCAMRImageFetcherBehaviourMock!
     private var mockURLGenerator: IONCAMRURLGeneratorMock!
-    private var continuation: CheckedContinuation<Void, Never>?
+    /// Fulfilled when the flow reports its outcome, possibly from another thread. Unlike a continuation, it can't miss an outcome that is
+    /// reported before or while the test starts waiting.
+    private let outcomeReported: XCTestExpectation = {
+        let expectation = XCTestExpectation(description: "The flow reports its outcome")
+        expectation.assertForOverFulfill = false
+        return expectation
+    }()
 
     var sut: IONCAMRFlowBehaviour!
 
+    /// Waits for the flow to report its outcome, failing the test instead of hanging when it doesn't.
     func waitForResult() async {
-        guard singleResult == nil, multipleResult == nil, error == nil, !cancel else { return }
-        await withCheckedContinuation { self.continuation = $0 }
+        await fulfillment(of: [outcomeReported], timeout: 10)
     }
 
     override func setUp() {
@@ -623,8 +629,7 @@ extension IONCAMRFlowTests: IONCAMRFlowResultsDelegate {
             self.error = error
         }
 
-        continuation?.resume()
-        continuation = nil
+        outcomeReported.fulfill()
     }
 
     func didCancel(_ error: IONCAMRError) {
@@ -633,7 +638,6 @@ extension IONCAMRFlowTests: IONCAMRFlowResultsDelegate {
         multipleResult = nil
         self.error = nil
 
-        continuation?.resume()
-        continuation = nil
+        outcomeReported.fulfill()
     }
 }
