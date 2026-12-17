@@ -61,6 +61,30 @@ final class IONCAMRFlowChooseFromGalleryTests: XCTestCase {
         XCTAssertNil(resultsDelegate.error)
     }
 
+    func test_chooseFromGallery_withPictureOptions_tracksTheProcessedPicturesAsTemporaryFiles() throws {
+        // Arrange
+        let size = try IONCAMRSize(width: 100, height: 100)
+
+        // Act
+        sut.chooseMultimedia(type: .both, allowMultipleSelection: true, returnMetadata: false, andThumbnailAsData: true, size: size)
+        galleryBehaviour.didEndSuccessfullyChoosePictureAndVideoHandler()
+
+        // Assert
+        let pictureURIs = try XCTUnwrap(resultsDelegate.resultArray?.filter { $0.type == .picture }.map(\.uri))
+        XCTAssertEqual(pictureURIs.count, 1) // the video isn't processed, so it isn't tracked
+        XCTAssertEqual(sut.temporaryURLArray.map(\.absoluteString), pictureURIs)
+    }
+
+    func test_chooseFromGallery_withoutPictureOptions_doesntTrackThePickedPicturesAsTemporaryFiles() {
+        // Arrange & Act
+        sut.chooseMultimedia(type: .picture, allowMultipleSelection: true, returnMetadata: false, andThumbnailAsData: true)
+        galleryBehaviour.didEndSuccessfullyChooseMultiplePicturesHandler()
+
+        // Assert
+        XCTAssertNotNil(resultsDelegate.resultArray)
+        XCTAssertTrue(sut.temporaryURLArray.isEmpty) // they are the original pictures, which must never be deleted
+    }
+
     func test_chooseFromGallery_withAllowEditSetToTrue_whenMediaTypeNotSetToPicture_returnAssetWithoutGoingThroughEdit() {
         sut.chooseMultimedia(
             type: .both, allowEdit: true, allowMultipleSelection: false, returnMetadata: false, andThumbnailAsData: true

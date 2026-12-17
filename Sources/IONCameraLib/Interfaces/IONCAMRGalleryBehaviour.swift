@@ -39,10 +39,7 @@ final class IONCAMRGalleryBehaviour: NSObject, IONCAMRGalleryDelegate {
     func chooseFromGallery(with options: IONCAMRGalleryOptions, _ handler: @escaping (UIViewController) -> Void) {
         thumbnailAsData = options.thumbnailAsData
         returnMetadata = options.returnMetadata
-        // A picture that goes through the editor gets the picture options applied after being edited.
-        let pictureProcessor = options.appliesPictureOptions && !options.opensEditor
-            ? IONCAMRGalleryPictureProcessor(options: options, urlGenerator: urlGenerator)
-            : nil
+        let pictureProcessor = pictureProcessor(for: options)
         DispatchQueue.main.async {
             let viewController = self.displayPhotoLibraryView(
                 mediaTypes: options.mediaType.phAssetArray,
@@ -59,6 +56,11 @@ final class IONCAMRGalleryBehaviour: NSObject, IONCAMRGalleryDelegate {
 }
 
 extension IONCAMRGalleryBehaviour {
+    /// The processor that applies the picture options to the picked pictures, or `nil` to return the original pictures.
+    func pictureProcessor(for options: IONCAMRGalleryOptions) -> IONCAMRGalleryPictureProcessor? {
+        options.processesPickedPictures ? IONCAMRGalleryPictureProcessor(options: options, urlGenerator: urlGenerator) : nil
+    }
+
     func displayPhotoLibraryView(
         mediaTypes: [PHAssetMediaType],
         allowMultipleSelection: Bool,

@@ -268,11 +268,7 @@ extension IONCAMRFlowBehaviour {
         guard let imageThumbnail = thumbnailGenerator.getBase64String(from: picture.image, with: nil, and: nil)
         else { throw IONCAMRMultimediaError.mediaResultCreation }
 
-        var metadata: IONCAMRMetadata?
-        if options.returnMetadata {
-            metadata = try? metadataGetter.getImageMetadata(from: picture.image, and: picture.url)
-        }
-
+        let metadata = options.returnMetadata ? try? metadataGetter.getImageMetadata(from: picture.image, and: picture.url) : nil
         return IONCAMRMediaResult(pictureWith: picture.url.absoluteString, imageThumbnail, and: metadata)
     }
 
@@ -488,6 +484,7 @@ extension IONCAMRFlowBehaviour {
                 canDismiss = false
                 editPhoto(image)
             } else {
+                temporaryURLArray += options.processedPictureURLs(in: items)
                 delegate?.didSucceed(with: items)
             }
         case .failure(let error):

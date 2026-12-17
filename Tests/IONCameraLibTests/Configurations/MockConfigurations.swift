@@ -262,8 +262,13 @@ class IONCAMRPermissionsBehaviourMock: IONCAMRPermissionsDelegate {
 }
 
 class IONCAMRMetadataGetterMock: IONCAMRMetadataGetterDelegate {
+    private(set) var receivedImage: UIImage?
+    private(set) var receivedImageURL: URL?
+
     func getImageMetadata(from image: UIImage, and url: URL) throws -> IONCAMRMetadata {
-        IONCAMRMetadataOptions.photoMetadata
+        receivedImage = image
+        receivedImageURL = url
+        return IONCAMRMetadataOptions.photoMetadata
     }
 
     func getVideoMetadata(from url: URL) async throws -> IONCAMRMetadata {

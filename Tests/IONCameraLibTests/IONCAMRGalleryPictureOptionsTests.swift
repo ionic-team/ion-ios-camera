@@ -96,6 +96,118 @@ final class IONCAMRGalleryPictureOptionsTests: XCTestCase {
         XCTAssertFalse(noEdit.opensEditor)
     }
 
+    // MARK: - Processor Selection
+
+    func test_processesPickedPictures_onlyWhenPictureOptionsApplyAndTheEditorDoesntOpen() throws {
+        // Arrange
+        let size = try IONCAMRSize(width: 1920, height: 1920)
+        let sizeOnly = makeOptions(size: size)
+        let qualityOnly = makeOptions(quality: 80)
+        let defaults = makeOptions()
+        let editedPicture = makeOptions(allowEdit: true, allowMultipleSelection: false, size: size)
+        let multipleEditablePictures = makeOptions(allowEdit: true, allowMultipleSelection: true, size: size)
+
+        // Act & Assert
+        XCTAssertTrue(sizeOnly.processesPickedPictures)
+        XCTAssertTrue(qualityOnly.processesPickedPictures)
+        XCTAssertFalse(defaults.processesPickedPictures)
+        XCTAssertFalse(editedPicture.processesPickedPictures) // processed once edited instead, so it isn't processed twice
+        XCTAssertTrue(multipleEditablePictures.processesPickedPictures) // the editor doesn't open for multiple pictures
+    }
+
+    func test_galleryBehaviour_createsAPictureProcessorOnlyWhenThePickedPicturesAreProcessed() throws {
+        // Arrange
+        let sut = IONCAMRGalleryBehaviour(metadataGetter: IONCAMRMetadataGetterMock(), urlGenerator: IONCAMRURLGeneratorMock())
+        let size = try IONCAMRSize(width: 1920, height: 1920)
+
+        // Act & Assert
+        XCTAssertEqual(sut.pictureProcessor(for: makeOptions(size: size))?.options.size?.width, 1920)
+        XCTAssertEqual(sut.pictureProcessor(for: makeOptions(quality: 80))?.options.quality, 80)
+        XCTAssertNotNil(sut.pictureProcessor(for: makeOptions(allowEdit: true, allowMultipleSelection: true, size: size)))
+        XCTAssertNil(sut.pictureProcessor(for: makeOptions()))
+        XCTAssertNil(sut.pictureProcessor(for: makeOptions(allowEdit: true, allowMultipleSelection: false, size: size)))
+    }
+
+    // MARK: - Picked Picture Result
+
+    func test_pictureResult_withProcessor_returnsTheProcessedPictureWithItsThumbnailAndMetadata() async throws {
+        // Arrange
+        let processedURL = try XCTUnwrap(URL(string: "file:///tmp/processed_picture.jpg"))
+        let urlGenerator = IONCAMRURLGeneratorMock()
+        urlGenerator.urlToReturn = processedURL
+        let processor = try IONCAMRGalleryPictureProcessor(options: makeOptions(size: IONCAMRSize(width: 100, height: 100)), urlGenerator: urlGenerator)
+        let metadataGetter = IONCAMRMetadataGetterMock()
+        var fetchedOriginalURL = false
+
+        // Act
+        let result = try await IONCAMRPhotoLibraryService.pictureResult(
+            for: makeImage(width: 400, height: 200), processedBy: processor, metadataGetter: metadataGetter
+        ) {
+            fetchedOriginalURL = true
+            return IONCAMRPictureMock.osLogo.url
+        }
+
+        // Assert
+        XCTAssertEqual(result.uri, processedURL.absoluteString)
+        XCTAssertFalse(fetchedOriginalURL)
+        XCTAssertEqual(metadataGetter.receivedImageURL, processedURL)
+        let processedImage = try XCTUnwrap(metadataGetter.receivedImage)
+        XCTAssertEqual(processedImage.size, CGSize(width: 100, height: 50))
+        XCTAssertEqual(result.thumbnail, processedImage.pictureThumbnailData())
+        XCTAssertNotNil(result.metadata)
+    }
+
+    func test_pictureResult_withoutProcessor_returnsTheOriginalPicture() async throws {
+        // Arrange
+        let originalURL = IONCAMRPictureMock.osLogo.url
+        let image = makeImage(width: 400, height: 200)
+        let metadataGetter = IONCAMRMetadataGetterMock()
+
+        // Act
+        let result = try await IONCAMRPhotoLibraryService.pictureResult(for: image, processedBy: nil, metadataGetter: metadataGetter) {
+            originalURL
+        }
+
+        // Assert
+        XCTAssertEqual(result.uri, originalURL.absoluteString)
+        XCTAssertEqual(metadataGetter.receivedImageURL, originalURL)
+        XCTAssertTrue(metadataGetter.receivedImage === image)
+        XCTAssertEqual(result.thumbnail, image.pictureThumbnailData())
+    }
+
+    func test_pictureResult_withoutMetadataGetter_returnsNoMetadata() async throws {
+        // Arrange
+        let image = makeImage(width: 400, height: 200)
+
+        // Act
+        let result = try await IONCAMRPhotoLibraryService.pictureResult(for: image, processedBy: nil, metadataGetter: nil) {
+            IONCAMRPictureMock.osLogo.url
+        }
+
+        // Assert
+        XCTAssertNil(result.metadata)
+    }
+
+    func test_pictureResult_whenTheProcessedPictureCantBeStored_throwsChoosePictureIssue() async {
+        // Arrange
+        let urlGenerator = IONCAMRURLGeneratorMock()
+        urlGenerator.urlToReturn = nil
+        let processor = IONCAMRGalleryPictureProcessor(options: makeOptions(quality: 80), urlGenerator: urlGenerator)
+        var thrownError: Error?
+
+        // Act
+        do {
+            _ = try await IONCAMRPhotoLibraryService.pictureResult(
+                for: makeImage(width: 400, height: 200), processedBy: processor, metadataGetter: nil
+            ) { IONCAMRPictureMock.osLogo.url }
+        } catch {
+            thrownError = error
+        }
+
+        // Assert
+        XCTAssertEqual(thrownError as? IONCAMRError, .choosePictureIssue)
+    }
+
     // MARK: - Resize
 
     func test_resizeTo_whenOnlyOneDimensionMatchesTheTarget_stillResizes() {

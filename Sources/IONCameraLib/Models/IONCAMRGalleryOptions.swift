@@ -1,3 +1,5 @@
+import Foundation
+
 public class IONCAMRGalleryOptions: IONCAMREditMediaTypeOptionsDelegate, Decodable {
     public var mediaType: IONCAMRMediaType
     /// Indicates if an edit step should be added to Choose from Gallery.
@@ -97,5 +99,18 @@ extension IONCAMRGalleryOptions {
     /// Indicates if the picked picture goes through the editor before being returned.
     var opensEditor: Bool {
         allowEdit && mediaType == .picture && !allowMultipleSelection
+    }
+
+    /// Indicates if the picture options apply as soon as the pictures are picked. A picture that goes through the editor only gets them after
+    /// being edited, so it isn't processed twice.
+    var processesPickedPictures: Bool {
+        appliesPictureOptions && !opensEditor
+    }
+
+    /// The files created for the processed pictures of `results`, which are temporary. Empty when the original pictures are returned, which
+    /// must never be deleted. Videos are returned untouched.
+    func processedPictureURLs(in results: [IONCAMRMediaResult]) -> [URL] {
+        guard processesPickedPictures else { return [] }
+        return results.filter { $0.type == .picture }.compactMap { URL(string: $0.uri) }
     }
 }
