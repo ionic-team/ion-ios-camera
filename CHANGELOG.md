@@ -1,3 +1,10 @@
+## [2.0.2](https://github.com/ionic-team/ion-ios-camera/compare/2.0.1...2.0.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* apply targetWidth, targetHeight and quality when choosing pictures from the gallery ([#16](https://github.com/ionic-team/ion-ios-camera/issues/16)) ([27a3a89](https://github.com/ionic-team/ion-ios-camera/commit/27a3a8902ed31b74fc2c0b7cf9f0e1363e480169)), closes [ionic-team/capacitor-camera#48](https://github.com/ionic-team/capacitor-camera/issues/48)
+
 ## [2.0.1](https://github.com/ionic-team/ion-ios-camera/compare/2.0.0...2.0.1) (2026-12-04)
 
 
