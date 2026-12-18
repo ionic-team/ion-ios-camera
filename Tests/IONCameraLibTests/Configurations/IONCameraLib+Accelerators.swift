@@ -13,14 +13,18 @@ extension IONCAMRFlowBehaviour {
         allowEdit: Bool = false,
         allowMultipleSelection: Bool,
         returnMetadata: Bool,
-        andThumbnailAsData: Bool = false
+        andThumbnailAsData: Bool = false,
+        size: IONCAMRSize? = nil,
+        quality: Int = IONCAMRGalleryOptions.defaultQuality
     ) {
         let options = IONCAMRGalleryOptions(
             mediaType: mediaType,
             allowEdit: allowEdit,
             allowMultipleSelection: allowMultipleSelection,
             andThumbnailAsData: andThumbnailAsData,
-            returnMetadata: returnMetadata
+            returnMetadata: returnMetadata,
+            size: size,
+            quality: quality
         )
         chooseFromGallery(with: options)
     }

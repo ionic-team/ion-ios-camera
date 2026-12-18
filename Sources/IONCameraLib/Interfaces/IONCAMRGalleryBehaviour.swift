@@ -9,9 +9,11 @@ final class IONCAMRGalleryBehaviour: NSObject, IONCAMRGalleryDelegate {
     var returnMetadata = false
 
     var metadataGetter: IONCAMRMetadataGetterDelegate
+    var urlGenerator: IONCAMRURLGeneratorDelegate
 
-    init(metadataGetter: IONCAMRMetadataGetterDelegate) {
+    init(metadataGetter: IONCAMRMetadataGetterDelegate, urlGenerator: IONCAMRURLGeneratorDelegate) {
         self.metadataGetter = metadataGetter
+        self.urlGenerator = urlGenerator
     }
 
     func saveToGallery(_ image: UIImage) async -> Bool {
@@ -37,13 +39,15 @@ final class IONCAMRGalleryBehaviour: NSObject, IONCAMRGalleryDelegate {
     func chooseFromGallery(with options: IONCAMRGalleryOptions, _ handler: @escaping (UIViewController) -> Void) {
         thumbnailAsData = options.thumbnailAsData
         returnMetadata = options.returnMetadata
+        let pictureProcessor = pictureProcessor(for: options)
         DispatchQueue.main.async {
             let viewController = self.displayPhotoLibraryView(
                 mediaTypes: options.mediaType.phAssetArray,
                 allowMultipleSelection: options.allowMultipleSelection,
                 limit: options.limit,
                 thumbnailAsData: options.thumbnailAsData,
-                presentationStyle: options.presentationStyle
+                presentationStyle: options.presentationStyle,
+                pictureProcessor: pictureProcessor
             )
 
             handler(viewController)
@@ -52,12 +56,18 @@ final class IONCAMRGalleryBehaviour: NSObject, IONCAMRGalleryDelegate {
 }
 
 extension IONCAMRGalleryBehaviour {
+    /// The processor that applies the picture options to the picked pictures, or `nil` to return the original pictures.
+    func pictureProcessor(for options: IONCAMRGalleryOptions) -> IONCAMRGalleryPictureProcessor? {
+        options.processesPickedPictures ? IONCAMRGalleryPictureProcessor(options: options, urlGenerator: urlGenerator) : nil
+    }
+
     func displayPhotoLibraryView(
         mediaTypes: [PHAssetMediaType],
         allowMultipleSelection: Bool,
         limit: Int = 0,
         thumbnailAsData: Bool,
-        presentationStyle: IONCAMRPresentationStyle = .fullscreen
+        presentationStyle: IONCAMRPresentationStyle = .fullscreen,
+        pictureProcessor: IONCAMRGalleryPictureProcessor? = nil
     )
         -> UIViewController {
         let photoLibraryService = IONCAMRPhotoLibraryService(
@@ -65,7 +75,8 @@ extension IONCAMRGalleryBehaviour {
             metadataGetter: metadataGetter,
             mediaTypeArray: mediaTypes,
             thumbnailAsData: thumbnailAsData,
-            returnMetadata: returnMetadata
+            returnMetadata: returnMetadata,
+            pictureProcessor: pictureProcessor
         )
         let photoLibraryView = IONCAMRPhotoLibraryView(allowMultipleSelection: allowMultipleSelection, limit: limit)
             .environmentObject(photoLibraryService)
